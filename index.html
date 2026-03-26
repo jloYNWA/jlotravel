@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>旅遊行程規劃器 - 多旅程版</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif;
+      margin: 0; padding: 0; 
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      color: #e0e0e0; min-height: 100vh;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    header {
+      background: linear-gradient(135deg, #ff6b9d 0%, #c44569 100%);
+      color: white; text-align: center; padding: 1.5rem;
+      font-size: 1.4rem; font-weight: 700; 
+      box-shadow: 0 4px 20px rgba(255,107,157,0.3);
+    }
+    #container { max-width: 1200px; margin: 1rem auto; padding: 0 1rem; }
+    .section-card {
+      background: rgba(30, 30, 46, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 16px; padding: 1.5rem;
+      margin-bottom: 1.5rem; 
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      border: 1px solid rgba(255,107,157,0.1);
+    }
+    .section-title {
+      font-size: 1.3rem; font-weight: 700; color: #ff6b9d;
+      margin-bottom: 1.2rem; border-bottom: 2px solid #ff6b9d; 
+      padding-bottom: 0.6rem; text-shadow: 0 0 10px rgba(255,107,157,0.3);
+    }
+    label { display: block; margin-top: 1rem; font-weight: 600; color: #b8b8d1; }
+    input, textarea, select {
+      width: 100%; padding: 0.85rem; font-size: 1rem;
+      border: 1px solid rgba(255,107,157,0.2); border-radius: 10px;
+      margin-top: 0.4rem; background: rgba(22,22,34,0.8); color: #e0e0e0;
+    }
+    input:focus, textarea:focus, select:focus {
+      outline: none; border-color: #ff6b9d; background: rgba(22,22,34,1);
+      box-shadow: 0 0 15px rgba(255,107,157,0.2);
+    }
+    button {
+      width: 100%; margin-top: 1rem; padding: 0.9rem; border: none; 
+      background: linear-gradient(135deg, #ff6b9d 0%, #c44569 100%);
+      color: white; border-radius: 12px; font-weight: 700; font-size: 1rem;
+      cursor: pointer; box-shadow: 0 4px 15px rgba(255,107,157,0.4);
+      transition: all 0.3s;
+    }
+    button:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255,107,157,0.5); }
+    button:active { transform: scale(0.98); }
+    .btn-success { background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%); }
+    .btn-secondary { background: linear-gradient(135deg, #a8c0ff 0%, #3f2b96 100%); }
+    .btn-danger { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
+    .expense-row { display: flex; gap: 0.5rem; }
+    .expense-row input { flex: 2; }
+    .expense-row select { flex: 1; }
+    
+    /* 旅程列表 */
+    .trip-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .trip-card {
+      background: rgba(22,22,34,0.8); border-radius: 12px; padding: 1.2rem;
+      border: 2px solid rgba(255,107,157,0.2); cursor: pointer;
+      transition: all 0.3s; position: relative;
+    }
+    .trip-card:hover { border-color: #ff6b9d; transform: translateY(-3px); box-shadow: 0 8px 20px rgba(255,107,157,0.3); }
+    .trip-card.active { border-color: #ff6b9d; background: rgba(255,107,157,0.15); }
+    .trip-card-title { font-size: 1.1rem; font-weight: 700; color: #ff6b9d; margin-bottom: 0.5rem; }
+    .trip-card-dates { font-size: 0.9rem; color: #b8b8d1; margin-bottom: 0.3rem; }
+    .trip-card-stats { font-size: 0.85rem; color: #84fab0; }
+    .trip-card-actions {
+      position: absolute; top: 0.8rem; right: 0.8rem;
+      display: flex; gap: 0.5rem; opacity: 0; transition: opacity 0.3s;
+    }
+    .trip-card:hover .trip-card-actions { opacity: 1; }
+    .trip-card-actions button {
+      width: auto; padding: 0.4rem 0.8rem; margin: 0;
+      font-size: 0.8rem; background: rgba(255,107,157,0.3);
+    }
+    
+    #timeline { max-height: 500px; overflow-y: auto; }
+    .timeline-day { font-size: 1.15rem; font-weight: 700; margin: 1.2rem 0 0.6rem; color: #ff6b9d; }
+    .timeline-day::before { content: "📅"; margin-right: 0.5rem; }
+    .timeline-item {
+      border-left: 3px solid #ff6b9d; padding: 1rem; margin-bottom: 1rem;
+      background: rgba(22,22,34,0.6); border-radius: 10px; position: relative;
+    }
+    .timeline-item::before {
+      content: ""; position: absolute; left: -8px; top: 16px;
+      width: 14px; height: 14px; background: #ff6b9d; border-radius: 50%; 
+      box-shadow: 0 0 0 4px rgba(30,30,46,0.95), 0 0 10px rgba(255,107,157,0.5);
+    }
+    .timeline-location { font-weight: 700; color: #ff6b9d; margin-top: 0.4rem; }
+    .timeline-expense { margin-top: 0.5rem; color: #84fab0; font-weight: 600; }
+    .timeline-actions { margin-top: 0.8rem; display: flex; gap: 0.6rem; }
+    .timeline-actions button {
+      flex: 1; background: rgba(255,107,157,0.15); color: #ff6b9d;
+      border: 1px solid rgba(255,107,157,0.3); padding: 0.6rem; margin: 0;
+    }
+    #map { height: 400px; border-radius: 16px; background: #1a1a2e; }
+    .summary-box {
+      background: linear-gradient(135deg, #ff6b9d 0%, #c44569 100%);
+      color: white; padding: 1.5rem; border-radius: 16px; text-align: center;
+      box-shadow: 0 8px 32px rgba(255,107,157,0.4);
+    }
+    .summary-box .value { font-size: 1.8rem; font-weight: 700; line-height: 1.4; }
+    .hkd-total { font-size: 2.2rem; margin-top: 0.5rem; text-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+    .currency-detail { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.2); }
+    
+    .modal { display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%;
+      background-color: rgba(0,0,0,0.9); }
+    .modal.show { display: flex; align-items: center; justify-content: center; }
+    .modal-content {
+      background: #1a1a2e; width: 90%; max-width: 900px; height: 85vh;
+      border-radius: 20px; overflow: hidden; display: flex; flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5); border: 1px solid rgba(255,107,157,0.3);
+    }
+    .modal-header {
+      background: linear-gradient(135deg, #ff6b9d 0%, #c44569 100%);
+      color: white; padding: 1.2rem; display: flex; justify-content: space-between;
+    }
+    .modal-close {
+      background: rgba(255,255,255,0.2); border: none; color: white; font-size: 1.5rem;
+      width: 42px; height: 42px; border-radius: 50%; cursor: pointer;
+    }
+    .modal-body { flex: 1; padding: 1.5rem; overflow-y: auto; }
+    #map-picker { width: 100%; height: 100%; }
+    .modal-footer { padding: 1.2rem; background: rgba(22,22,34,0.95); display: flex; gap: 1rem; border-top: 1px solid rgba(255,107,157,0.2); }
+    .modal-footer button { flex: 1; margin: 0; }
+    
+    .auto-save {
+      position: fixed; bottom: 20px; right: 20px;
+      background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%);
+      color: #1a1a2e; padding: 0.8rem 1.2rem; border-radius: 25px; opacity: 0;
+      z-index: 1000; font-weight: 700; box-shadow: 0 4px 20px rgba(132,250,176,0.4);
+      transition: opacity 0.3s;
+    }
+    .auto-save.show { opacity: 1; }
+    
+    #trip-selector { display: none; }
+    #trip-manager { display: block; }
+    #main-app { display: none; }
+    
+    @media (max-width: 768px) {
+      .modal-content { width: 100%; height: 100%; border-radius: 0; }
+      #map { height: 300px; }
+      .expense-row { flex-direction: column; }
+      .trip-list { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>🌙 旅遊行程規劃器</header>
+  
+  <!-- 旅程管理頁面 -->
+  <div id="trip-manager">
+    <div id="container">
+      <div class="section-card">
+        <div class="section-title">🗂️ 我的旅程</div>
+        <button id="create-trip-btn">➕ 創建新旅程</button>
+        <div class="trip-list" id="trip-list"></div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 主應用 -->
+  <div id="main-app">
+    <div id="container">
+      <div class="section-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <h2 style="margin: 0; color: #ff6b9d;" id="current-trip-name">旅程名稱</h2>
+          <button id="back-to-trips" style="width: auto; padding: 0.6rem 1.2rem; margin: 0;">⬅️ 返回旅程列表</button>
+        </div>
+      </div>
+      
+      <div class="section-card">
+        <div class="section-title">✨ 新增行程</div>
+        <label>日期</label>
+        <input type="date" id="date-input" required>
+        <label>時間</label>
+        <input type="time" id="time-input" required>
+        <label>地點</label>
+        <input id="location-input" type="text" placeholder="請輸入地點或點選下方按鈕從地圖選擇" required>
+        <button id="map-select-button" class="btn-success" style="margin-top:0.5rem;">🗺️ 從地圖選擇地點</button>
+        <label>活動描述</label>
+        <textarea id="desc-input" rows="3" placeholder="填寫活動詳細描述..."></textarea>
+        <label>費用</label>
+        <div class="expense-row">
+          <input type="number" id="expense-input" placeholder="0" min="0" step="0.01">
+          <select id="currency-input">
+            <option value="HKD">HKD 港幣</option><option value="MOP">MOP 澳門幣</option>
+            <option value="JPY">JPY 日圓</option><option value="NOK">NOK 挪威克朗</option>
+            <option value="ISK">ISK 冰島克朗</option><option value="TWD">TWD 新台幣</option>
+            <option value="USD">USD 美元</option><option value="EUR">EUR 歐元</option>
+          </select>
+        </div>
+        <label>費用類別</label>
+        <select id="category-input">
+          <option value="餐飲">餐飲</option><option value="交通">交通</option>
+          <option value="門票">門票</option><option value="住宿">住宿</option>
+          <option value="購物">購物</option><option value="其他">其他</option>
+        </select>
+        <button id="add-button">➕ 新增行程</button>
+      </div>
+
+      <div class="section-card">
+        <div class="section-title">📝 每日記事</div>
+        <label>選擇日期</label>
+        <select id="diary-date-select">
+          <option value="">請選擇日期</option>
+        </select>
+        <label>記事內容</label>
+        <textarea id="diary-content" rows="4" placeholder="今天發生了什麼有趣的事..."></textarea>
+        <button id="save-diary-button" class="btn-secondary">💾 儲存記事</button>
+        <div id="diary-display" style="display:none;margin-top:1rem;padding:1rem;background:rgba(22,22,34,0.6);border-radius:10px;">
+          <div style="font-weight:700;color:#ff6b9d;margin-bottom:0.5rem;" id="diary-day-label"></div>
+          <div style="color:#e0e0e0;line-height:1.6;" id="diary-text"></div>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-title">💰 費用統計</div>
+        <div class="summary-box">
+          <div>總費用（多幣種）</div>
+          <div class="value" id="total-expense">計算中...</div>
+          <div class="currency-detail">
+            <div style="font-size:0.85rem;margin-bottom:0.3rem;">💱 港幣換算</div>
+            <div class="hkd-total" id="hkd-total">HKD 0.00</div>
+          </div>
+        </div>
+        <div id="expense-breakdown" style="margin-top:1rem;"></div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-title">⏱️ 行程時間軸</div>
+        <div id="timeline"><div style="text-align:center;padding:3rem;color:#666;">📝 暫無行程</div></div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-title">🗺️ 路線地圖</div>
+        <div style="margin-bottom:1rem;display:flex;gap:0.5rem;">
+          <label style="margin:0;">顯示日期：</label>
+          <select id="map-day-filter" style="margin:0;flex:1;">
+            <option value="all">所有日期</option>
+          </select>
+        </div>
+        <div id="map"></div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-title">📤 匯出行程</div>
+        <button id="export-pdf" class="btn-secondary">📋 匯出 PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="auto-save-indicator" class="auto-save">✓ 已自動儲存</div>
+
+  <!-- 新建旅程彈窗 -->
+  <div id="new-trip-modal" class="modal">
+    <div class="modal-content" style="height: auto; max-height: 500px;">
+      <div class="modal-header">
+        <h3 style="margin:0;">✨ 創建新旅程</h3>
+        <button class="modal-close" id="close-new-trip">✕</button>
+      </div>
+      <div class="modal-body">
+        <label>旅程名稱</label>
+        <input type="text" id="new-trip-name" placeholder="例如：日本東京之旅" required>
+        <label>開始日期</label>
+        <input type="date" id="new-trip-start">
+        <label>結束日期</label>
+        <input type="date" id="new-trip-end">
+        <label>備註</label>
+        <textarea id="new-trip-notes" rows="3" placeholder="旅程備註..."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button id="confirm-new-trip" class="btn-success">✓ 創建旅程</button>
+        <button id="cancel-new-trip" class="btn-danger">✕ 取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 地圖選點彈窗 -->
+  <div id="map-picker-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 style="margin:0;">🗺️ 點選地圖選擇地點</h3>
+        <button class="modal-close" id="close-map-picker">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 0;"><div id="map-picker"></div></div>
+      <div class="modal-footer">
+        <button id="confirm-location" class="btn-success">✓ 確認選擇</button>
+        <button id="cancel-location" class="btn-danger">✕ 取消</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script>
+    const EXCHANGE_RATES = { HKD: 1, MOP: 0.97, JPY: 0.055, NOK: 0.72, ISK: 0.057, TWD: 0.25, USD: 7.8, EUR: 8.5 };
+    const TRIPS_KEY = "allTrips";
+    const CURRENT_TRIP_KEY = "currentTripId";
+    
+    let map, mapPicker, markers = [], polyline, autocomplete, pickerMarker = null;
+    let selectedMapLocation = null, tempLocation = null;
+    let editingIndex = -1;
+    let trips = JSON.parse(localStorage.getItem(TRIPS_KEY)) || {};
+    let currentTripId = localStorage.getItem(CURRENT_TRIP_KEY) || null;
+
+    function showAutoSave() {
+      document.getElementById('auto-save-indicator').classList.add('show');
+      setTimeout(() => document.getElementById('auto-save-indicator').classList.remove('show'), 2000);
+    }
+	function showSyncIndicator(msg) {
+      const el = document.getElementById('auto-save-indicator');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => { el.classList.remove('show'); el.textContent = '已自動儲存'; }, 2000);
+    }
+
+    function convertToHKD(amount, currency) {
+      return amount * (EXCHANGE_RATES[currency] || 1);
+    }
+let _syncTimer = null;
+    function saveTrips() {
+      localStorage.setItem(TRIPS_KEY, JSON.stringify(trips));
+      showAutoSave();
+      // Debounce cloud sync to avoid excessive API calls
+      clearTimeout(_syncTimer);
+      _syncTimer = setTimeout(syncToCloud, 800);
+    }
+
+    async function syncToCloud() {
+      try {
+        await fetch('/.netlify/functions/trips', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(trips)
+        });
+        showSyncIndicator('已同步至雲端 ☁️');
+      } catch (e) {
+        console.warn('雲端同步失敗', e);
+        showSyncIndicator('雲端同步失敗');
+      }
+    }
+
+    async function loadFromCloud() {
+      try {
+        const res = await fetch('/.netlify/functions/trips');
+        if (!res.ok) return;
+        const cloudData = await res.json();
+        if (cloudData && Object.keys(cloudData).length > 0) {
+          // Merge: cloud data wins for existing trips, keep local-only trips
+          const localKeys = Object.keys(trips);
+          const cloudKeys = Object.keys(cloudData);
+          const merged = { ...trips, ...cloudData };
+          trips = merged;
+          localStorage.setItem(TRIPS_KEY, JSON.stringify(trips));
+          showSyncIndicator('已從雲端同步 ☁️');
+          // Re-render current view
+          if (currentTripId) {
+            showMainApp();
+          } else {
+            renderTripList();
+          }
+          // If local had data that cloud didn't, push merged back
+          if (localKeys.some(k => !cloudKeys.includes(k))) {
+            syncToCloud();
+          }
+        } else if (Object.keys(trips).length > 0) {
+          // Cloud is empty but local has data — push local to cloud
+          syncToCloud();
+        }
+      } catch (e) {
+        console.warn('無法從雲端載入', e);
+      }
+    }
+
+
+    function saveTrips() {
+      localStorage.setItem(TRIPS_KEY, JSON.stringify(trips));
+      showAutoSave();
+    }
+
+    function getCurrentTrip() {
+      return trips[currentTripId] || { name: "", itinerary: [], diaries: {}, startDate: "", endDate: "", notes: "" };
+    }
+
+    function renderTripList() {
+      const list = document.getElementById('trip-list');
+      list.innerHTML = "";
+      
+      if (Object.keys(trips).length === 0) {
+        list.innerHTML = '<div style="text-align:center;padding:2rem;color:#666;">暫無旅程，點擊上方按鈕創建</div>';
+        return;
+      }
+
+      for (const id in trips) {
+        const trip = trips[id];
+        const card = document.createElement('div');
+        card.className = 'trip-card';
+        if (id === currentTripId) card.classList.add('active');
+        
+        const itemCount = trip.itinerary?.length || 0;
+        const dates = trip.startDate && trip.endDate 
+          ? `${trip.startDate} ~ ${trip.endDate}` 
+          : '未設定日期';
+        
+        card.innerHTML = `
+          <div class="trip-card-title">${trip.name || '未命名旅程'}</div>
+          <div class="trip-card-dates">📅 ${dates}</div>
+          <div class="trip-card-stats">📍 ${itemCount} 個行程</div>
+          <div class="trip-card-actions">
+            <button onclick="deleteTrip('${id}'); event.stopPropagation();">🗑️</button>
+          </div>
+        `;
+        
+        card.onclick = () => {
+          currentTripId = id;
+          localStorage.setItem(CURRENT_TRIP_KEY, id);
+          showMainApp();
+        };
+        
+        list.appendChild(card);
+      }
+    }
+
+    function showTripManager() {
+      document.getElementById('trip-manager').style.display = 'block';
+      document.getElementById('main-app').style.display = 'none';
+      renderTripList();
+    }
+
+    function showMainApp() {
+      document.getElementById('trip-manager').style.display = 'none';
+      document.getElementById('main-app').style.display = 'block';
+      const trip = getCurrentTrip();
+      document.getElementById('current-trip-name').textContent = trip.name || '未命名旅程';
+      renderTimeline();
+      renderMap();
+      updateExpense();
+      updateDiaryDateSelect();
+    }
+
+    function deleteTrip(id) {
+      if (!confirm('確認刪除此旅程？')) return;
+      delete trips[id];
+      if (currentTripId === id) currentTripId = null;
+      saveTrips();
+      renderTripList();
+    }
+
+    // 創建新旅程
+    document.getElementById('create-trip-btn').addEventListener('click', () => {
+      document.getElementById('new-trip-modal').classList.add('show');
+    });
+
+    document.getElementById('close-new-trip').addEventListener('click', () => {
+      document.getElementById('new-trip-modal').classList.remove('show');
+    });
+
+    document.getElementById('cancel-new-trip').addEventListener('click', () => {
+      document.getElementById('new-trip-modal').classList.remove('show');
+    });
+
+    document.getElementById('confirm-new-trip').addEventListener('click', () => {
+      const name = document.getElementById('new-trip-name').value.trim();
+      const startDate = document.getElementById('new-trip-start').value;
+      const endDate = document.getElementById('new-trip-end').value;
+      const notes = document.getElementById('new-trip-notes').value.trim();
+      
+      if (!name) {
+        alert('請輸入旅程名稱');
+        return;
+      }
+
+      const id = 'trip_' + Date.now();
+      trips[id] = {
+        name, startDate, endDate, notes,
+        itinerary: [],
+        diaries: {}
+      };
+      
+      saveTrips();
+      document.getElementById('new-trip-modal').classList.remove('show');
+      document.getElementById('new-trip-name').value = "";
+      document.getElementById('new-trip-start').value = "";
+      document.getElementById('new-trip-end').value = "";
+      document.getElementById('new-trip-notes').value = "";
+      renderTripList();
+    });
+
+    document.getElementById('back-to-trips').addEventListener('click', showTripManager);
+
+    const darkMapStyles = [
+      { elementType: "geometry", stylers: [{ color: "#1a1a2e" }] },
+      { elementType: "labels.text.stroke", stylers: [{ color: "#1a1a2e" }] },
+      { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+      { featureType: "administrative.locality", elementType: "labels.text.fill", stylers: [{ color: "#ff6b9d" }] },
+      { featureType: "road", elementType: "geometry", stylers: [{ color: "#2c2c3e" }] },
+      { featureType: "water", elementType: "geometry", stylers: [{ color: "#17263c" }] }
+    ];
+
+    function initMap() {
+      map = new google.maps.Map(document.getElementById("map"), {
+        center: { lat: 25.033964, lng: 121.564468 }, zoom: 12,
+        zoomControl: true, mapTypeControl: false, gestureHandling: "greedy",
+        styles: darkMapStyles
+      });
+
+      mapPicker = new google.maps.Map(document.getElementById("map-picker"), {
+        center: { lat: 25.033964, lng: 121.564468 }, zoom: 13,
+        zoomControl: true, gestureHandling: "greedy", styles: darkMapStyles
+      });
+
+      mapPicker.addListener("click", (e) => {
+        tempLocation = { lat: e.latLng.lat(), lng: e.latLng.lng() };
+        if (pickerMarker) pickerMarker.setMap(null);
+        pickerMarker = new google.maps.Marker({ position: e.latLng, map: mapPicker, animation: google.maps.Animation.DROP });
+        new google.maps.Geocoder().geocode({ location: e.latLng }, (res, st) => {
+          const addr = (st === "OK" && res[0]) ? res[0].formatted_address : `位置 ${tempLocation.lat.toFixed(6)}, ${tempLocation.lng.toFixed(6)}`;
+          document.querySelector('#map-picker-modal .modal-header h3').textContent = `📍 ${addr}`;
+        });
+      });
+
+      autocomplete = new google.maps.places.Autocomplete(document.getElementById('location-input'));
+      autocomplete.addListener("place_changed", () => {
+        const p = autocomplete.getPlace();
+        if (p && p.geometry) selectedMapLocation = { lat: p.geometry.location.lat(), lng: p.geometry.location.lng() };
+      });
+
+      document.getElementById('map-day-filter').addEventListener("change", renderMap);
+      
+      if (currentTripId) {
+        showMainApp();
+      } else {
+        showTripManager();
+      }
+    }
+
+    document.getElementById('map-select-button').addEventListener('click', () => {
+      document.getElementById('map-picker-modal').classList.add('show');
+      setTimeout(() => { google.maps.event.trigger(mapPicker, 'resize'); mapPicker.setCenter({ lat: 25.033964, lng: 121.564468 }); }, 100);
+    });
+
+    document.getElementById('close-map-picker').addEventListener('click', () => {
+      document.getElementById('map-picker-modal').classList.remove('show');
+      if (pickerMarker) { pickerMarker.setMap(null); pickerMarker = null; }
+    });
+
+    document.getElementById('cancel-location').addEventListener('click', () => {
+      document.getElementById('map-picker-modal').classList.remove('show');
+      if (pickerMarker) { pickerMarker.setMap(null); pickerMarker = null; }
+    });
+
+    document.getElementById('confirm-location').addEventListener('click', () => {
+      if (!tempLocation) { alert("請先在地圖上點選位置"); return; }
+      selectedMapLocation = tempLocation;
+      new google.maps.Geocoder().geocode({ location: new google.maps.LatLng(tempLocation.lat, tempLocation.lng) }, (res, st) => {
+        document.getElementById('location-input').value = (st === "OK" && res[0]) ? res[0].formatted_address : `位置 ${tempLocation.lat.toFixed(6)}, ${tempLocation.lng.toFixed(6)}`;
+      });
+      document.getElementById('map-picker-modal').classList.remove('show');
+      if (pickerMarker) { pickerMarker.setMap(null); pickerMarker = null; }
+      alert("位置已選擇！");
+    });
+
+    function addMarker(loc, title, label) {
+      markers.push(new google.maps.Marker({ position: loc, map, title, label: label || "", animation: google.maps.Animation.DROP }));
+    }
+
+    function clearMarkers() {
+      markers.forEach(m => m.setMap(null)); markers = [];
+      if (polyline) { polyline.setMap(null); polyline = null; }
+    }
+
+    function renderMap() {
+      clearMarkers();
+      const trip = getCurrentTrip();
+      const itinerary = trip.itinerary || [];
+      const filter = document.getElementById('map-day-filter').value;
+      const items = filter === "all" ? itinerary : itinerary.filter(i => i.date === filter);
+      
+      if (!items.length) { map.setCenter({ lat: 25.033964, lng: 121.564468 }); map.setZoom(12); return; }
+      const path = items.map(i => ({ lat: i.lat, lng: i.lng }));
+      items.forEach((i, idx) => addMarker({ lat: i.lat, lng: i.lng }, `${i.time} - ${i.location}`, String(idx + 1)));
+      polyline = new google.maps.Polyline({ path, geodesic: true, strokeColor: "#ff6b9d", strokeOpacity: 0.8, strokeWeight: 4, map });
+      const bounds = new google.maps.LatLngBounds();
+      path.forEach(p => bounds.extend(p)); map.fitBounds(bounds);
+    }
+
+    function updateDiaryDateSelect() {
+      const trip = getCurrentTrip();
+      const itinerary = trip.itinerary || [];
+      const dates = [...new Set(itinerary.map(i => i.date))].sort();
+      const select = document.getElementById('diary-date-select');
+      select.innerHTML = '<option value="">請選擇日期</option>';
+      dates.forEach(date => {
+        const opt = document.createElement('option');
+        opt.value = date;
+        opt.textContent = date;
+        select.appendChild(opt);
+      });
+      
+      const mapFilter = document.getElementById('map-day-filter');
+      mapFilter.innerHTML = '<option value="all">所有日期</option>';
+      dates.forEach(date => {
+        const opt = document.createElement('option');
+        opt.value = date;
+        opt.textContent = date;
+        mapFilter.appendChild(opt);
+      });
+    }
+
+    function renderTimeline() {
+      const timeline = document.getElementById('timeline');
+      const trip = getCurrentTrip();
+      const itinerary = trip.itinerary || [];
+      
+      if (!itinerary.length) { 
+        timeline.innerHTML = '<div style="text-align:center;padding:3rem;color:#666;">📝 暫無行程</div>'; 
+        return; 
+      }
+      
+      itinerary.sort((a, b) => {
+        if (a.date === b.date) return a.time.localeCompare(b.time);
+        return a.date.localeCompare(b.date);
+      });
+      
+      const grouped = {};
+      itinerary.forEach(i => { 
+        if (!grouped[i.date]) grouped[i.date] = []; 
+        grouped[i.date].push(i); 
+      });
+      
+      timeline.innerHTML = "";
+      for (const date in grouped) {
+        const dayDiv = document.createElement("div");
+        dayDiv.className = "timeline-day"; 
+        dayDiv.textContent = date; 
+        timeline.appendChild(dayDiv);
+        
+        grouped[date].forEach(item => {
+          const itemDiv = document.createElement("div");
+          itemDiv.className = "timeline-item";
+          itemDiv.innerHTML = `
+            <div style="font-weight:700;color:#b8b8d1;">⏰ ${item.time}</div>
+            <div class="timeline-location">📍 ${item.location}</div>
+            ${item.desc ? `<div style="margin-top:0.4rem;color:#999;line-height:1.6;">${item.desc}</div>` : ''}
+            ${item.expense > 0 ? `<div class="timeline-expense">💰 ${item.category || '其他'}: ${item.expense} ${item.currency || 'TWD'}</div>` : ''}
+          `;
+          const actions = document.createElement("div");
+          actions.className = "timeline-actions";
+          const editBtn = document.createElement("button");
+          editBtn.textContent = "✏️ 編輯"; 
+          editBtn.onclick = () => startEdit(itinerary.indexOf(item));
+          actions.appendChild(editBtn);
+          const delBtn = document.createElement("button");
+          delBtn.textContent = "🗑️ 刪除"; 
+          delBtn.onclick = () => deleteItem(itinerary.indexOf(item));
+          actions.appendChild(delBtn);
+          itemDiv.appendChild(actions);
+          timeline.appendChild(itemDiv);
+        });
+      }
+      renderMap(); 
+      updateExpense();
+      updateDiaryDateSelect();
+    }
+
+    function startEdit(idx) {
+      const trip = getCurrentTrip();
+      const item = trip.itinerary[idx];
+      document.getElementById('date-input').value = item.date;
+      document.getElementById('time-input').value = item.time;
+      document.getElementById('location-input').value = item.location;
+      document.getElementById('desc-input').value = item.desc || "";
+      document.getElementById('expense-input').value = item.expense || 0;
+      document.getElementById('currency-input').value = item.currency || "TWD";
+      document.getElementById('category-input').value = item.category || "其他";
+      selectedMapLocation = { lat: item.lat, lng: item.lng };
+      editingIndex = idx;
+      document.getElementById('add-button').textContent = "💾 儲存修改";
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteItem(idx) {
+      if (!confirm("確認刪除該行程？")) return;
+      const trip = getCurrentTrip();
+      trip.itinerary.splice(idx, 1);
+      trips[currentTripId] = trip;
+      saveTrips();
+      renderTimeline();
+    }
+
+    function updateExpense() {
+      const trip = getCurrentTrip();
+      const itinerary = trip.itinerary || [];
+      const byCurrency = {}, breakdown = {};
+      let totalHKD = 0;
+      
+      itinerary.forEach(i => {
+        const exp = parseFloat(i.expense) || 0;
+        const curr = i.currency || "TWD";
+        const cat = i.category || "其他";
+        byCurrency[curr] = (byCurrency[curr] || 0) + exp;
+        breakdown[`${cat} (${curr})`] = (breakdown[`${cat} (${curr})`] || 0) + exp;
+        totalHKD += convertToHKD(exp, curr);
+      });
+      
+      let html = "";
+      for (const curr in byCurrency) {
+        html += `<div style="font-size:1.2rem;margin:0.3rem 0;">${curr} ${byCurrency[curr].toFixed(2)}</div>`;
+      }
+      document.getElementById('total-expense').innerHTML = html || "暫無費用";
+      document.getElementById('hkd-total').textContent = `HKD ${totalHKD.toFixed(2)}`;
+      
+      let bdHtml = "";
+      for (const key in breakdown) {
+        const [cat, curr] = key.split(" (");
+        const currClean = curr.replace(")", "");
+        const hkdAmt = convertToHKD(breakdown[key], currClean);
+        bdHtml += `<div style="display:flex;justify-content:space-between;padding:0.7rem 0;border-bottom:1px solid rgba(255,107,157,0.1);">
+          <span style="color:#b8b8d1;">${cat}</span>
+          <div style="text-align:right;">
+            <div style="font-weight:700;color:#ff6b9d;">${currClean} ${breakdown[key].toFixed(2)}</div>
+            <div style="font-size:0.85rem;color:#84fab0;">≈ HKD ${hkdAmt.toFixed(2)}</div>
+          </div>
+        </div>`;
+      }
+      document.getElementById('expense-breakdown').innerHTML = bdHtml || '<div style="text-align:center;color:#666;padding:1rem;">暫無費用記錄</div>';
+    }
+
+    document.getElementById('add-button').addEventListener("click", () => {
+      const date = document.getElementById('date-input').value;
+      const time = document.getElementById('time-input').value;
+      const location = document.getElementById('location-input').value.trim();
+      
+      if (!date || !time || !location) { alert("請填寫完整日期、時間和地點"); return; }
+      
+      if (!selectedMapLocation) {
+        const place = autocomplete.getPlace();
+        if (!place || !place.geometry) { alert("請從自動提示中選擇正確地點或使用地圖選點"); return; }
+        selectedMapLocation = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
+      }
+      
+      const data = {
+        date, time, location, 
+        desc: document.getElementById('desc-input').value.trim(),
+        expense: parseFloat(document.getElementById('expense-input').value) || 0,
+        currency: document.getElementById('currency-input').value,
+        category: document.getElementById('category-input').value,
+        lat: selectedMapLocation.lat, 
+        lng: selectedMapLocation.lng
+      };
+      
+      const trip = getCurrentTrip();
+      if (editingIndex >= 0) {
+        trip.itinerary[editingIndex] = data; 
+        editingIndex = -1; 
+        document.getElementById('add-button').textContent = "➕ 新增行程";
+      } else { 
+        trip.itinerary.push(data); 
+      }
+      
+      trips[currentTripId] = trip;
+      saveTrips(); 
+      renderTimeline(); 
+      selectedMapLocation = null;
+      
+      document.getElementById('date-input').value = "";
+      document.getElementById('time-input').value = "";
+      document.getElementById('location-input').value = "";
+      document.getElementById('desc-input').value = "";
+      document.getElementById('expense-input').value = "";
+    });
+
+    document.getElementById('diary-date-select').addEventListener("change", () => {
+      const date = document.getElementById('diary-date-select').value;
+      const trip = getCurrentTrip();
+      const diaries = trip.diaries || {};
+      
+      if (!date) { 
+        document.getElementById('diary-display').style.display = "none"; 
+        document.getElementById('diary-content').value = ""; 
+        return; 
+      }
+      
+      if (diaries[date]) {
+        document.getElementById('diary-content').value = diaries[date];
+        document.getElementById('diary-day-label').textContent = `${date} 記事`;
+        document.getElementById('diary-text').textContent = diaries[date];
+        document.getElementById('diary-display').style.display = "block";
+      } else { 
+        document.getElementById('diary-content').value = ""; 
+        document.getElementById('diary-display').style.display = "none"; 
+      }
+    });
+
+    document.getElementById('save-diary-button').addEventListener('click', () => {
+      const date = document.getElementById('diary-date-select').value;
+      const content = document.getElementById('diary-content').value.trim();
+      
+      if (!date) { alert("請選擇日期"); return; }
+      
+      const trip = getCurrentTrip();
+      if (!content) delete trip.diaries[date]; 
+      else trip.diaries[date] = content;
+      
+      trips[currentTripId] = trip;
+      saveTrips();
+      
+      document.getElementById('diary-day-label').textContent = `${date} 記事`;
+      document.getElementById('diary-text').textContent = content;
+      document.getElementById('diary-display').style.display = content ? "block" : "none";
+      alert("記事已儲存！");
+    });
+
+    // PDF 匯出功能 - 使用截圖方案解決中文亂碼
+    document.getElementById('export-pdf').addEventListener("click", async () => {
+      const trip = getCurrentTrip();
+      if (!trip.itinerary || trip.itinerary.length === 0) { 
+        alert("暫無行程，無法匯出"); 
+        return; 
+      }
+      
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('p', 'mm', 'a4');
+      
+      // 建立 PDF 預覽容器
+      const pdfContainer = document.createElement('div');
+      pdfContainer.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;background:white;padding:40px;font-family:Arial,sans-serif;color:#000;';
+      document.body.appendChild(pdfContainer);
+      
+      const grouped = {};
+      trip.itinerary.forEach(i => { 
+        if (!grouped[i.date]) grouped[i.date] = []; 
+        grouped[i.date].push(i); 
+      });
+      
+      let totalHKD = 0;
+      let pageY = 0;
+      
+      // 標題
+      pdfContainer.innerHTML = `<h1 style="color:#ff6b9d;text-align:center;margin-bottom:30px;">${trip.name || '旅遊行程表'}</h1>`;
+      
+      // 按日期生成每天行程
+      for (const date in grouped) {
+        const daySection = document.createElement('div');
+        daySection.style.cssText = 'margin-bottom:30px;page-break-inside:avoid;';
+        
+        let dayHTML = `
+          <h2 style="color:#ff6b9d;border-bottom:2px solid #ff6b9d;padding-bottom:10px;">${date}</h2>
+          <div style="margin-left:20px;">
+        `;
+        
+        grouped[date].forEach(item => {
+          const exp = parseFloat(item.expense) || 0;
+          totalHKD += convertToHKD(exp, item.currency);
+          
+          dayHTML += `
+            <div style="margin-bottom:15px;border-left:3px solid #ff6b9d;padding-left:15px;">
+              <div style="font-weight:bold;color:#333;">${item.time} - ${item.location}</div>
+              ${item.desc ? `<div style="color:#666;margin-top:5px;">${item.desc}</div>` : ''}
+              ${exp > 0 ? `<div style="color:#84fab0;margin-top:5px;">💰 ${item.category}: ${exp} ${item.currency}</div>` : ''}
+            </div>
+          `;
+        });
+        
+        dayHTML += '</div>';
+        
+        // 加入日記
+        if (trip.diaries && trip.diaries[date]) {
+          dayHTML += `
+            <div style="background:#f5f5f5;padding:15px;border-radius:8px;margin-top:15px;">
+              <div style="font-weight:bold;color:#ff6b9d;margin-bottom:8px;">📝 記事</div>
+              <div style="color:#333;line-height:1.6;">${trip.diaries[date]}</div>
+            </div>
+          `;
+        }
+        
+        // 加入每日地圖
+        const dayItems = grouped[date];
+        if (dayItems.length > 0) {
+          const mapUrl = buildStaticMapUrl(dayItems, 700, 300);
+          dayHTML += `<img src="${mapUrl}" style="width:100%;border-radius:8px;margin-top:15px;" />`;
+        }
+        
+        daySection.innerHTML = dayHTML;
+        pdfContainer.appendChild(daySection);
+      }
+      
+      // 總覽地圖
+      const allMapUrl = buildStaticMapUrl(trip.itinerary, 700, 400);
+      const totalSection = document.createElement('div');
+      totalSection.style.cssText = 'margin-top:30px;page-break-before:always;';
+      totalSection.innerHTML = `
+        <h2 style="color:#ff6b9d;border-bottom:2px solid #ff6b9d;padding-bottom:10px;">完整路線圖</h2>
+        <img src="${allMapUrl}" style="width:100%;border-radius:8px;margin-top:15px;" />
+        <div style="text-align:center;margin-top:30px;padding:20px;background:#ff6b9d;color:white;border-radius:10px;">
+          <h2 style="margin:0;">總費用（港幣換算）</h2>
+          <div style="font-size:32px;font-weight:bold;margin-top:10px;">HKD ${totalHKD.toFixed(2)}</div>
+        </div>
+      `;
+      pdfContainer.appendChild(totalSection);
+      
+      // 使用 html2canvas 截圖
+      try {
+        const canvas = await html2canvas(pdfContainer, {
+          scale: 2,
+          useCORS: true,
+          allowTaint: true,
+          logging: false
+        });
+        
+        const imgData = canvas.toDataURL('image/png');
+        const imgWidth = 210; // A4 寬度
+        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+        
+        let heightLeft = imgHeight;
+        let position = 0;
+        
+        doc.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+        heightLeft -= 297;
+        
+        while (heightLeft > 0) {
+          position = heightLeft - imgHeight;
+          doc.addPage();
+          doc.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+          heightLeft -= 297;
+        }
+        
+        doc.save(`${trip.name || '旅程'}.pdf`);
+      } catch (error) {
+        console.error('PDF 生成錯誤:', error);
+        alert('PDF 生成失敗，請重試');
+      } finally {
+        document.body.removeChild(pdfContainer);
+      }
+    });
+
+    function buildStaticMapUrl(items, width, height) {
+      const API_KEY = "AIzaSyCRzoKRQyEe_6eTlG1ngU9QuinPs12W_s4";
+      const markers = items.map((item, idx) => 
+        `markers=color:red%7Clabel:${idx+1}%7C${item.lat},${item.lng}`
+      ).join('&');
+      
+      const path = items.map(item => `${item.lat},${item.lng}`).join('|');
+      const pathParam = items.length > 1 ? `&path=color:0x0000ff|weight:3|${path}` : '';
+      
+      return `https://maps.googleapis.com/maps/api/staticmap?size=${width}x${height}&${markers}${pathParam}&key=${API_KEY}`;
+    }
+
+    window.initMap = initMap;
+  </script>
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyCRzoKRQyEe_6eTlG1ngU9QuinPs12W_s4&libraries=places&callback=initMap" async defer></script>
+</body>
+</html>
